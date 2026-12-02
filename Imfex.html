@@ -1,0 +1,813 @@
+```html
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Contabilità Familiare App</title>
+    <!-- Caricamento Tailwind CSS per lo styling moderno e responsivo -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Caricamento Font Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Caricamento Lucide Icons per le icone dell'app -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Caricamento Chart.js per i grafici delle spese per categoria -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+            padding-bottom: 90px; /* Spazio per la bottom navigation bar */
+        }
+        /* Nasconde scrollbar ma permette lo scorrimento */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Animazione fluida per le tab */
+        .tab-content {
+            animation: fadeIn 0.2s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-indigo-100 selection:text-indigo-700">
+
+    <!-- Header superiore -->
+    <header class="bg-white/80 backdrop-blur-md sticky top-0 z-30 border-b border-slate-200/80 px-4 py-3.5 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-sm shadow-indigo-200">
+                <i data-lucide="wallet" class="w-5 h-5"></i>
+            </div>
+            <div>
+                <h1 class="font-bold text-base leading-tight text-slate-900">Contabilità Familiare</h1>
+                <p class="text-xs text-slate-500 font-medium" id="header-subtitle">Panoramica & Saldo</p>
+            </div>
+        </div>
+        <button onclick="exportToCSV()" class="flex items-center gap-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 active:scale-95 transition text-slate-700 px-3 py-2 rounded-xl" title="Esporta in CSV">
+            <i data-lucide="download" class="w-4 h-4 text-indigo-600"></i>
+            <span>CSV</span>
+        </button>
+    </header>
+
+    <!-- Contenitore Principale -->
+    <main class="max-w-lg mx-auto px-4 pt-4">
+
+        <!-- SEZIONE 1: HOME (Panoramica, Card Saldo, Grafico e Ultime Operazioni) -->
+        <section id="tab-home" class="tab-content space-y-5">
+            <!-- Card Saldo in Evidenza -->
+            <div class="bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-800 rounded-3xl p-6 text-white shadow-lg shadow-indigo-200/70 relative overflow-hidden">
+                <!-- Decorazione sfondo -->
+                <div class="absolute -right-8 -top-8 w-36 h-36 bg-white/10 rounded-full blur-2xl"></div>
+                <div class="absolute -left-6 -bottom-10 w-28 h-28 bg-indigo-400/20 rounded-full blur-xl"></div>
+                
+                <div class="relative z-10">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-indigo-100 text-sm font-medium">Saldo Attuale</span>
+                        <span class="text-xs bg-white/15 backdrop-blur-sm px-2.5 py-1 rounded-full font-medium" id="tx-count-badge">0 movimenti</span>
+                    </div>
+                    <div class="text-3xl sm:text-4xl font-bold tracking-tight my-2" id="home-balance">€ 0,00</div>
+                    
+                    <div class="grid grid-cols-2 gap-3 mt-5 pt-4 border-t border-white/15">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-xl bg-emerald-400/20 flex items-center justify-center text-emerald-300">
+                                <i data-lucide="arrow-down-left" class="w-4 h-4"></i>
+                            </div>
+                            <div>
+                                <p class="text-[11px] text-indigo-200 uppercase tracking-wider font-semibold">Entrate</p>
+                                <p class="text-sm font-bold text-white" id="home-income">€ 0,00</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-xl bg-rose-400/20 flex items-center justify-center text-rose-300">
+                                <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+                            </div>
+                            <div>
+                                <p class="text-[11px] text-indigo-200 uppercase tracking-wider font-semibold">Uscite</p>
+                                <p class="text-sm font-bold text-white" id="home-expense">€ 0,00</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Grafico Spese per Categoria -->
+            <div class="bg-white rounded-3xl p-5 border border-slate-200/70 shadow-sm">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="font-bold text-slate-800 text-base flex items-center gap-2">
+                        <i data-lucide="pie-chart" class="w-4 h-4 text-indigo-600"></i>
+                        Spese per Categoria
+                    </h2>
+                    <span class="text-xs text-slate-400 font-medium">Totale uscite</span>
+                </div>
+                <div id="chart-container" class="relative h-52 flex items-center justify-center">
+                    <canvas id="categoryChart"></canvas>
+                    <div id="no-chart-data" class="hidden text-center py-6">
+                        <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-2">
+                            <i data-lucide="bar-chart-2" class="w-6 h-6"></i>
+                        </div>
+                        <p class="text-sm text-slate-500 font-medium">Nessuna uscita registrata</p>
+                        <p class="text-xs text-slate-400 mt-0.5">Premi + per aggiungere la prima spesa</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Ultime 5 Operazioni -->
+            <div class="bg-white rounded-3xl p-5 border border-slate-200/70 shadow-sm">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="font-bold text-slate-800 text-base">Ultimi Movimenti</h2>
+                    <button onclick="switchTab('storico')" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700">Vedi tutti</button>
+                </div>
+                <div id="recent-transactions-list" class="divide-y divide-slate-100">
+                    <!-- Popolato dinamicamente -->
+                </div>
+            </div>
+        </section>
+
+        <!-- SEZIONE 2: AGGIUNGI TRANSAZIONE (Tasto centrale +) -->
+        <section id="tab-aggiungi" class="tab-content hidden">
+            <div class="bg-white rounded-3xl p-5 border border-slate-200/70 shadow-sm space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <h2 class="font-bold text-lg text-slate-900">Nuovo Movimento</h2>
+                    <span class="text-xs font-medium text-slate-400">Compila i dettagli</span>
+                </div>
+
+                <!-- Selettore Tipo Entrata / Uscita -->
+                <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-2xl">
+                    <button type="button" id="btn-type-expense" onclick="setTransactionType('expense')" class="py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition bg-white text-rose-600 shadow-sm">
+                        <i data-lucide="minus-circle" class="w-4 h-4"></i>
+                        Uscita
+                    </button>
+                    <button type="button" id="btn-type-income" onclick="setTransactionType('income')" class="py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition text-slate-500 hover:text-slate-700">
+                        <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                        Entrata
+                    </button>
+                </div>
+                <input type="hidden" id="tx-type" value="expense">
+
+                <!-- Importo -->
+                <div>
+                    <label for="tx-amount" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Importo (€)</label>
+                    <div class="relative">
+                        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-lg">€</span>
+                        <input type="number" id="tx-amount" step="0.01" min="0.01" inputmode="decimal" placeholder="0,00" class="w-full pl-10 pr-4 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-xl font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+                    </div>
+                </div>
+
+                <!-- Descrizione -->
+                <div>
+                    <label for="tx-description" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Descrizione</label>
+                    <input type="text" id="tx-description" placeholder="Es. Spesa supermercato, Bolletta luce..." class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+                </div>
+
+                <!-- Categoria -->
+                <div>
+                    <label for="tx-category" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Categoria</label>
+                    <div class="relative">
+                        <select id="tx-category" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium text-slate-800 appearance-none focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+                            <option value="Alimentari">🛒 Alimentari & Spesa</option>
+                            <option value="Casa & Bollette">🏠 Casa & Bollette</option>
+                            <option value="Trasporti">⛽ Trasporti & Auto</option>
+                            <option value="Salute">💊 Salute & Farmacia</option>
+                            <option value="Svago & Ristoranti">🍕 Svago & Ristoranti</option>
+                            <option value="Abbigliamento">👕 Abbigliamento</option>
+                            <option value="Stipendio">💼 Stipendio / Entrata</option>
+                            <option value="Altro">📦 Altro</option>
+                        </select>
+                        <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    </div>
+                </div>
+
+                <!-- Data -->
+                <div>
+                    <label for="tx-date" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Data</label>
+                    <input type="date" id="tx-date" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+                </div>
+
+                <!-- Foto Scontrino -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Foto Scontrino (Opzionale)</label>
+                    <label for="tx-receipt" class="flex flex-col items-center justify-center w-full p-4 border-2 border-dashed border-slate-300 rounded-2xl bg-slate-50/70 hover:bg-slate-100/80 active:scale-[0.99] transition cursor-pointer">
+                        <div id="receipt-upload-placeholder" class="flex flex-col items-center text-center">
+                            <div class="w-10 h-10 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center mb-2">
+                                <i data-lucide="camera" class="w-5 h-5"></i>
+                            </div>
+                            <span class="text-sm font-semibold text-slate-700">Scatta foto o carica scontrino</span>
+                            <span class="text-xs text-slate-400 mt-0.5">Compressione automatica attiva</span>
+                        </div>
+                        <div id="receipt-preview-box" class="hidden w-full flex items-center justify-between gap-3">
+                            <div class="flex items-center gap-3">
+                                <img id="receipt-form-thumb" src="" alt="Anteprima" class="w-14 h-14 rounded-xl object-cover border border-slate-200">
+                                <div class="text-left">
+                                    <p class="text-xs font-bold text-emerald-600 flex items-center gap-1">
+                                        <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Scontrino pronto
+                                    </p>
+                                    <p class="text-[11px] text-slate-500" id="receipt-size-info">Immagine ottimizzata</p>
+                                </div>
+                            </div>
+                            <button type="button" onclick="clearReceiptInput(event)" class="p-2 text-rose-500 hover:bg-rose-50 rounded-xl" title="Rimuovi foto">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </label>
+                    <input type="file" id="tx-receipt" accept="image/*" capture="environment" class="hidden" onchange="handleReceiptSelect(event)">
+                </div>
+
+                <!-- Pulsante Salva -->
+                <button type="button" onclick="saveTransaction()" id="btn-save-tx" class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-bold rounded-2xl shadow-md shadow-indigo-200 transition flex items-center justify-center gap-2 mt-2">
+                    <i data-lucide="check" class="w-5 h-5"></i>
+                    <span>Salva Movimento</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- SEZIONE 3: STORICO COMPLETO -->
+        <section id="tab-storico" class="tab-content hidden space-y-4">
+            <!-- Barra ricerca e filtro -->
+            <div class="bg-white rounded-3xl p-4 border border-slate-200/70 shadow-sm space-y-3">
+                <div class="relative">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="search-input" oninput="renderHistory()" placeholder="Cerca descrizione o categoria..." class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div class="flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                    <button onclick="setHistoryFilter('all')" id="filter-all" class="filter-chip px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-indigo-600 text-white whitespace-nowrap">Tutti</button>
+                    <button onclick="setHistoryFilter('expense')" id="filter-expense" class="filter-chip px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 whitespace-nowrap">Solo Uscite</button>
+                    <button onclick="setHistoryFilter('income')" id="filter-income" class="filter-chip px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 whitespace-nowrap">Solo Entrate</button>
+                    <button onclick="setHistoryFilter('receipt')" id="filter-receipt" class="filter-chip px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 whitespace-nowrap">Con Scontrino 🧾</button>
+                </div>
+            </div>
+
+            <!-- Lista Storico -->
+            <div class="bg-white rounded-3xl p-4 border border-slate-200/70 shadow-sm">
+                <div class="flex items-center justify-between mb-3 px-1">
+                    <h2 class="font-bold text-slate-800 text-base">Storico Completo</h2>
+                    <span class="text-xs font-medium text-slate-400" id="history-count">0 risultati</span>
+                </div>
+                <div id="full-transactions-list" class="divide-y divide-slate-100">
+                    <!-- Popolato dinamicamente -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- BARRA DI NAVIGAZIONE FISSA IN BASSO -->
+    <nav class="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200/90 z-40 px-6 pb-safe">
+        <div class="max-w-lg mx-auto h-16 flex items-center justify-around relative">
+            <!-- Tab Home -->
+            <button onclick="switchTab('home')" id="nav-home" class="nav-btn flex flex-col items-center justify-center w-20 h-full text-indigo-600 transition">
+                <i data-lucide="home" class="w-5 h-5 mb-1"></i>
+                <span class="text-[11px] font-bold">Home</span>
+            </button>
+
+            <!-- Tasto Centrale + (Aggiungi) -->
+            <div class="relative -top-5">
+                <button onclick="switchTab('aggiungi')" id="nav-aggiungi" class="w-14 h-14 rounded-full bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white shadow-lg shadow-indigo-300 flex items-center justify-center transition ring-4 ring-white" aria-label="Aggiungi movimento">
+                    <i data-lucide="plus" class="w-7 h-7 stroke-[2.5]"></i>
+                </button>
+            </div>
+
+            <!-- Tab Storico -->
+            <button onclick="switchTab('storico')" id="nav-storico" class="nav-btn flex flex-col items-center justify-center w-20 h-full text-slate-400 hover:text-slate-600 transition">
+                <i data-lucide="list-ordered" class="w-5 h-5 mb-1"></i>
+                <span class="text-[11px] font-semibold">Storico</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- MODALE ANTEPRIMA SCONTRINO -->
+    <div id="receipt-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4" onclick="closeReceiptModal()">
+        <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl" onclick="event.stopPropagation()">
+            <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+                <div>
+                    <h3 class="font-bold text-sm text-slate-900" id="modal-receipt-title">Scontrino Allegato</h3>
+                    <p class="text-xs text-slate-500" id="modal-receipt-subtitle"></p>
+                </div>
+                <button onclick="closeReceiptModal()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="p-3 bg-slate-950 flex items-center justify-center max-h-[70vh] overflow-auto">
+                <img id="modal-receipt-img" src="" alt="Scontrino" class="max-w-full max-h-[65vh] rounded-xl object-contain">
+            </div>
+        </div>
+    </div>
+
+    <!-- MODALE CONFERMA ELIMINAZIONE -->
+    <div id="delete-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4" onclick="closeDeleteModal()">
+        <div class="bg-white rounded-3xl max-w-xs w-full p-5 shadow-xl text-center space-y-4" onclick="event.stopPropagation()">
+            <div class="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+                <i data-lucide="trash-2" class="w-6 h-6"></i>
+            </div>
+            <div>
+                <h3 class="font-bold text-base text-slate-900">Eliminare movimento?</h3>
+                <p class="text-xs text-slate-500 mt-1">L'operazione e l'eventuale foto allegata verranno rimosse definitivamente.</p>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5 pt-1">
+                <button onclick="closeDeleteModal()" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm">Annulla</button>
+                <button onclick="confirmDeleteTransaction()" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm">Elimina</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICA (Sostituisce alert()) -->
+    <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform -translate-y-2">
+        <div id="toast-inner" class="bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-2xl shadow-lg flex items-center gap-2">
+            <i data-lucide="info" class="w-4 h-4 text-indigo-400"></i>
+            <span id="toast-message">Messaggio</span>
+        </div>
+    </div>
+
+    <script>
+        // Stato principale dell'applicazione
+        const STORAGE_KEY = 'contabilita_familiare_v2';
+        let transactions = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+        let currentCompressedReceipt = null;
+        let currentHistoryFilter = 'all';
+        let pendingDeleteId = null;
+        let categoryChartInstance = null;
+
+        // Colori e icone per categorie
+        const CATEGORY_CONFIG = {
+            'Alimentari': { color: '#10b981', icon: 'shopping-cart' },
+            'Casa & Bollette': { color: '#6366f1', icon: 'home' },
+            'Trasporti': { color: '#f59e0b', icon: 'car' },
+            'Salute': { color: '#ef4444', icon: 'heart-pulse' },
+            'Svago & Ristoranti': { color: '#ec4899', icon: 'utensils' },
+            'Abbigliamento': { color: '#8b5cf6', icon: 'shirt' },
+            'Stipendio': { color: '#14b8a6', icon: 'briefcase' },
+            'Altro': { color: '#64748b', icon: 'package' }
+        };
+
+        // Inizializzazione al caricamento
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            document.getElementById('tx-date').valueAsDate = new Date();
+            refreshUI();
+        });
+
+        // Mostra notifica toast personalizzata
+        function showToast(message, isError = false) {
+            const toast = document.getElementById('toast');
+            const inner = document.getElementById('toast-inner');
+            const msgEl = document.getElementById('toast-message');
+            
+            msgEl.textContent = message;
+            inner.className = isError 
+                ? 'bg-rose-600 text-white text-xs font-semibold px-4 py-2.5 rounded-2xl shadow-lg flex items-center gap-2'
+                : 'bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-2xl shadow-lg flex items-center gap-2';
+            
+            toast.classList.remove('opacity-0', '-translate-y-2');
+            toast.classList.add('opacity-100', 'translate-y-0');
+            
+            setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', '-translate-y-2');
+            }, 2800);
+        }
+
+        // Navigazione tra le 3 tab principali
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+            // Aggiorna sottotitolo header
+            const subtitles = {
+                'home': 'Panoramica & Saldo',
+                'aggiungi': 'Nuova Registrazione',
+                'storico': 'Archivio Movimenti'
+            };
+            document.getElementById('header-subtitle').textContent = subtitles[tabName] || '';
+
+            // Aggiorna stile bottoni bottom bar
+            const navHome = document.getElementById('nav-home');
+            const navStorico = document.getElementById('nav-storico');
+            
+            navHome.className = tabName === 'home' 
+                ? 'nav-btn flex flex-col items-center justify-center w-20 h-full text-indigo-600 transition'
+                : 'nav-btn flex flex-col items-center justify-center w-20 h-full text-slate-400 hover:text-slate-600 transition';
+            
+            navStorico.className = tabName === 'storico'
+                ? 'nav-btn flex flex-col items-center justify-center w-20 h-full text-indigo-600 transition'
+                : 'nav-btn flex flex-col items-center justify-center w-20 h-full text-slate-400 hover:text-slate-600 transition';
+
+            if (tabName === 'home') {
+                updateChart();
+            } else if (tabName === 'storico') {
+                renderHistory();
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // Imposta tipo movimento (Entrata / Uscita) nel form
+        function setTransactionType(type) {
+            document.getElementById('tx-type').value = type;
+            const btnExpense = document.getElementById('btn-type-expense');
+            const btnIncome = document.getElementById('btn-type-income');
+            const catSelect = document.getElementById('tx-category');
+
+            if (type === 'expense') {
+                btnExpense.className = 'py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition bg-white text-rose-600 shadow-sm';
+                btnIncome.className = 'py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition text-slate-500 hover:text-slate-700';
+                if (catSelect.value === 'Stipendio') catSelect.value = 'Alimentari';
+            } else {
+                btnIncome.className = 'py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition bg-white text-emerald-600 shadow-sm';
+                btnExpense.className = 'py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition text-slate-500 hover:text-slate-700';
+                catSelect.value = 'Stipendio';
+            }
+        }
+
+        // Gestione e compressione immagine scontrino
+        function handleReceiptSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    // Ridimensionamento max 900px e compressione JPEG 0.65 per ottimizzare localStorage
+                    const maxDim = 900;
+                    let width = img.width;
+                    let height = img.height;
+
+                    if (width > height && width > maxDim) {
+                        height = Math.round((height * maxDim) / width);
+                        width = maxDim;
+                    } else if (height > maxDim) {
+                        width = Math.round((width * maxDim) / height);
+                        height = maxDim;
+                    }
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, width, height);
+
+                    currentCompressedReceipt = canvas.toDataURL('image/jpeg', 0.65);
+                    
+                    // Calcolo dimensione approssimativa in KB
+                    const sizeKB = Math.round((currentCompressedReceipt.length * 3) / 4 / 1024);
+                    
+                    document.getElementById('receipt-upload-placeholder').classList.add('hidden');
+                    document.getElementById('receipt-preview-box').classList.remove('hidden');
+                    document.getElementById('receipt-form-thumb').src = currentCompressedReceipt;
+                    document.getElementById('receipt-size-info').textContent = `Ottimizzata (${sizeKB} KB)`;
+                    lucide.createIcons();
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Rimuove foto selezionata nel form
+        function clearReceiptInput(event) {
+            if (event) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+            document.getElementById('tx-receipt').value = '';
+            currentCompressedReceipt = null;
+            document.getElementById('receipt-upload-placeholder').classList.remove('hidden');
+            document.getElementById('receipt-preview-box').classList.add('hidden');
+            document.getElementById('receipt-form-thumb').src = '';
+        }
+
+        // Salva nuovo movimento in localStorage
+        function saveTransaction() {
+            const amount = parseFloat(document.getElementById('tx-amount').value);
+            const description = document.getElementById('tx-description').value.trim();
+            const category = document.getElementById('tx-category').value;
+            const type = document.getElementById('tx-type').value;
+            const date = document.getElementById('tx-date').value || new Date().toISOString().split('T')[0];
+
+            if (isNaN(amount) || amount <= 0) {
+                showToast('Inserisci un importo valido maggiore di zero', true);
+                return;
+            }
+            if (!description) {
+                showToast('Inserisci una descrizione per il movimento', true);
+                return;
+            }
+
+            const newTx = {
+                id: Date.now().toString(),
+                amount,
+                description,
+                category,
+                type,
+                date,
+                receipt: currentCompressedReceipt
+            };
+
+            try {
+                transactions.unshift(newTx);
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+                
+                // Reset form
+                document.getElementById('tx-amount').value = '';
+                document.getElementById('tx-description').value = '';
+                document.getElementById('tx-date').valueAsDate = new Date();
+                clearReceiptInput();
+
+                refreshUI();
+                showToast('Movimento salvato con successo!');
+                switchTab('home');
+            } catch (e) {
+                transactions.shift();
+                showToast('Memoria piena! Elimina vecchi scontrini dallo storico.', true);
+            }
+        }
+
+        // Formatta valuta in Euro
+        function formatCurrency(num) {
+            return '€ ' + num.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        // Formatta data leggibile
+        function formatDate(dateStr) {
+            if (!dateStr) return '';
+            const parts = dateStr.split('-');
+            if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
+            return dateStr;
+        }
+
+        // Escape HTML per sicurezza
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Aggiorna tutta l'interfaccia (Home, Grafico, Storico)
+        function refreshUI() {
+            let totalIncome = 0;
+            let totalExpense = 0;
+
+            transactions.forEach(tx => {
+                if (tx.type === 'income') totalIncome += tx.amount;
+                else totalExpense += tx.amount;
+            });
+
+            const balance = totalIncome - totalExpense;
+
+            document.getElementById('home-balance').textContent = formatCurrency(balance);
+            document.getElementById('home-income').textContent = formatCurrency(totalIncome);
+            document.getElementById('home-expense').textContent = formatCurrency(totalExpense);
+            document.getElementById('tx-count-badge').textContent = `${transactions.length} ${transactions.length === 1 ? 'movimento' : 'movimenti'}`;
+
+            renderRecentTransactions();
+            renderHistory();
+            updateChart();
+        }
+
+        // Genera HTML di una singola riga transazione
+        function createTransactionItemHTML(tx, showDelete = false) {
+            const config = CATEGORY_CONFIG[tx.category] || CATEGORY_CONFIG['Altro'];
+            const isIncome = tx.type === 'income';
+            const amountColor = isIncome ? 'text-emerald-600' : 'text-slate-900';
+            const sign = isIncome ? '+' : '-';
+
+            const receiptBadge = tx.receipt 
+                ? `<button onclick="openReceiptModal('${tx.id}')" class="inline-flex items-center gap-1 text-[11px] font-semibold bg-indigo-50 text-indigo-600 hover:bg-indigo-100 px-2 py-0.5 rounded-lg transition mt-1">
+                        <i data-lucide="image" class="w-3 h-3"></i> Scontrino
+                   </button>` 
+                : '';
+
+            const deleteBtn = showDelete
+                ? `<button onclick="askDeleteTransaction('${tx.id}')" class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition ml-1" title="Elimina">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                   </button>`
+                : '';
+
+            return `
+                <div class="py-3 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0" style="background-color: ${config.color}15; color: ${config.color};">
+                            <i data-lucide="${config.icon}" class="w-5 h-5"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-sm font-bold text-slate-800 truncate">${escapeHtml(tx.description)}</p>
+                            <div class="flex items-center gap-2 text-xs text-slate-400">
+                                <span>${escapeHtml(tx.category)}</span>
+                                <span>•</span>
+                                <span>${formatDate(tx.date)}</span>
+                            </div>
+                            ${receiptBadge}
+                        </div>
+                    </div>
+                    <div class="flex items-center shrink-0">
+                        <span class="text-sm font-bold ${amountColor}">${sign}${formatCurrency(tx.amount)}</span>
+                        ${deleteBtn}
+                    </div>
+                </div>
+            `;
+        }
+
+        // Renderizza ultimi 5 movimenti nella Home
+        function renderRecentTransactions() {
+            const container = document.getElementById('recent-transactions-list');
+            if (transactions.length === 0) {
+                container.innerHTML = `<p class="text-center text-xs text-slate-400 py-6">Nessun movimento registrato finora.</p>`;
+                return;
+            }
+            const recent = transactions.slice(0, 5);
+            container.innerHTML = recent.map(tx => createTransactionItemHTML(tx, false)).join('');
+            lucide.createIcons();
+        }
+
+        // Imposta filtro nella tab Storico
+        function setHistoryFilter(filter) {
+            currentHistoryFilter = filter;
+            document.querySelectorAll('.filter-chip').forEach(btn => {
+                btn.className = 'filter-chip px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 whitespace-nowrap';
+            });
+            document.getElementById(`filter-${filter}`).className = 'filter-chip px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-indigo-600 text-white whitespace-nowrap';
+            renderHistory();
+        }
+
+        // Renderizza storico completo filtrato
+        function renderHistory() {
+            const container = document.getElementById('full-transactions-list');
+            const query = (document.getElementById('search-input')?.value || '').toLowerCase().trim();
+
+            const filtered = transactions.filter(tx => {
+                if (currentHistoryFilter === 'expense' && tx.type !== 'expense') return false;
+                if (currentHistoryFilter === 'income' && tx.type !== 'income') return false;
+                if (currentHistoryFilter === 'receipt' && !tx.receipt) return false;
+                if (query) {
+                    const matchDesc = tx.description.toLowerCase().includes(query);
+                    const matchCat = tx.category.toLowerCase().includes(query);
+                    if (!matchDesc && !matchCat) return false;
+                }
+                return true;
+            });
+
+            document.getElementById('history-count').textContent = `${filtered.length} ${filtered.length === 1 ? 'risultato' : 'risultati'}`;
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<p class="text-center text-xs text-slate-400 py-8">Nessun movimento trovato con i filtri selezionati.</p>`;
+                return;
+            }
+
+            container.innerHTML = filtered.map(tx => createTransactionItemHTML(tx, true)).join('');
+            lucide.createIcons();
+        }
+
+        // Aggiorna grafico a ciambella delle spese per categoria
+        function updateChart() {
+            const canvas = document.getElementById('categoryChart');
+            const emptyState = document.getElementById('no-chart-data');
+            
+            const expenseByCategory = {};
+            transactions.forEach(tx => {
+                if (tx.type === 'expense') {
+                    expenseByCategory[tx.category] = (expenseByCategory[tx.category] || 0) + tx.amount;
+                }
+            });
+
+            const labels = Object.keys(expenseByCategory);
+            const data = Object.values(expenseByCategory);
+
+            if (labels.length === 0) {
+                canvas.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+                if (categoryChartInstance) {
+                    categoryChartInstance.destroy();
+                    categoryChartInstance = null;
+                }
+                return;
+            }
+
+            canvas.classList.remove('hidden');
+            emptyState.classList.add('hidden');
+
+            const colors = labels.map(cat => (CATEGORY_CONFIG[cat]?.color || '#64748b'));
+
+            if (categoryChartInstance) {
+                categoryChartInstance.destroy();
+            }
+
+            categoryChartInstance = new Chart(canvas, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: data,
+                        backgroundColor: colors,
+                        borderWidth: 2,
+                        borderColor: '#ffffff',
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '65%',
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: {
+                                usePointStyle: true,
+                                pointStyle: 'circle',
+                                padding: 12,
+                                font: {
+                                    family: "'Inter', sans-serif",
+                                    size: 11,
+                                    weight: '600'
+                                },
+                                color: '#334155'
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const val = context.parsed || 0;
+                                    return ` € ${val.toLocaleString('it-IT', { minimumFractionDigits: 2 })}`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Modale anteprima scontrino
+        function openReceiptModal(txId) {
+            const tx = transactions.find(t => t.id === txId);
+            if (!tx || !tx.receipt) return;
+
+            document.getElementById('modal-receipt-title').textContent = tx.description;
+            document.getElementById('modal-receipt-subtitle').textContent = `${tx.category} • ${formatDate(tx.date)} • ${formatCurrency(tx.amount)}`;
+            document.getElementById('modal-receipt-img').src = tx.receipt;
+            document.getElementById('receipt-modal').classList.remove('hidden');
+        }
+
+        function closeReceiptModal() {
+            document.getElementById('receipt-modal').classList.add('hidden');
+            document.getElementById('modal-receipt-img').src = '';
+        }
+
+        // Modale conferma eliminazione
+        function askDeleteTransaction(txId) {
+            pendingDeleteId = txId;
+            document.getElementById('delete-modal').classList.remove('hidden');
+        }
+
+        function closeDeleteModal() {
+            pendingDeleteId = null;
+            document.getElementById('delete-modal').classList.add('hidden');
+        }
+
+        function confirmDeleteTransaction() {
+            if (!pendingDeleteId) return;
+            transactions = transactions.filter(t => t.id !== pendingDeleteId);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+            closeDeleteModal();
+            refreshUI();
+            showToast('Movimento eliminato');
+        }
+
+        // Esportazione dati in formato CSV
+        function exportToCSV() {
+            if (transactions.length === 0) {
+                showToast('Nessun dato da esportare', true);
+                return;
+            }
+
+            const headers = ['Data', 'Tipo', 'Categoria', 'Descrizione', 'Importo (€)', 'Scontrino Allegato'];
+            const rows = transactions.map(tx => [
+                tx.date,
+                tx.type === 'income' ? 'Entrata' : 'Uscita',
+                `"${tx.category.replace(/"/g, '""')}"`,
+                `"${tx.description.replace(/"/g, '""')}"`,
+                tx.amount.toFixed(2).replace('.', ','),
+                tx.receipt ? 'Sì' : 'No'
+            ]);
+
+            const csvContent = '\uFEFF' + [headers.join(';'), ...rows.map(r => r.join(';'))].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `contabilita_familiare_${new Date().toISOString().split('T')[0]}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast('File CSV esportato!');
+        }
+    </script>
+</body>
+</html>
+```
